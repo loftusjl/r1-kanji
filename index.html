@@ -1,0 +1,31 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=240,initial-scale=1,user-scalable=no">
+<title>Kanji test</title>
+<style>
+html,body{margin:0;background:#000;color:#fff;font:11px monospace;width:240px;height:282px;overflow:hidden;touch-action:none}
+#c{position:absolute;left:0;top:0;width:240px;height:170px;background:#222;touch-action:none}
+#log{position:absolute;left:2px;top:172px;width:236px;height:108px;overflow:hidden;white-space:pre-wrap;word-break:break-all}
+</style></head><body>
+<canvas id="c" width="240" height="170"></canvas>
+<div id="log">draw here. waiting for events...</div>
+<script>
+var c=document.getElementById('c'),x=c.getContext('2d'),log=document.getElementById('log');
+var lines=[],counts={};
+function say(s){lines.push(s);if(lines.length>8)lines.shift();log.textContent=lines.join('\n');}
+x.strokeStyle='#fff';x.lineWidth=3;x.lineCap='round';x.lineJoin='round';
+var down=false;
+function pos(e){var r=c.getBoundingClientRect();var t=(e.touches&&e.touches[0])||e;return[t.clientX-r.left,t.clientY-r.top];}
+function start(e,n){e.preventDefault();down=true;var p=pos(e);x.beginPath();x.moveTo(p[0],p[1]);say(n+' '+Math.round(p[0])+','+Math.round(p[1]));}
+function move(e,n){if(!down)return;e.preventDefault();var p=pos(e);x.lineTo(p[0],p[1]);x.stroke();counts[n]=(counts[n]||0)+1;if(counts[n]%10==1)say(n+' x'+counts[n]);}
+function end(e,n){down=false;say(n);}
+['mousedown','touchstart','pointerdown'].forEach(function(n){c.addEventListener(n,function(e){start(e,n)},{passive:false})});
+['mousemove','touchmove','pointermove'].forEach(function(n){c.addEventListener(n,function(e){move(e,n)},{passive:false})});
+['mouseup','touchend','pointerup','mouseleave'].forEach(function(n){c.addEventListener(n,function(e){end(e,n)})});
+window.addEventListener('scrollUp',function(){say('scrollUp')});
+window.addEventListener('scrollDown',function(){say('scrollDown')});
+window.addEventListener('sideClick',function(){x.clearRect(0,0,240,170);say('sideClick: cleared')});
+window.addEventListener('longPressStart',function(){say('longPressStart')});
+say('ua: '+navigator.userAgent.slice(0,60));
+say('touch: '+('ontouchstart' in window)+' ptr: '+!!window.PointerEvent);
+</script></body></html>
