@@ -15,14 +15,19 @@ html,body{margin:0;background:#000;color:#fff;width:240px;height:282px;overflow:
 .r span{display:block;font-size:11px;color:#9bd;line-height:1.3;margin-top:3px;white-space:nowrap;overflow:hidden}
 .r em{display:block;font-style:normal;font-size:12px;white-space:nowrap;overflow:hidden}
 #can{position:absolute;left:2px;top:2px;width:150px;height:150px;background:#1c1c1c;border:1px solid #444;touch-action:none}
-.btn{position:absolute;left:158px;width:80px;height:46px;border:1px solid #555;border-radius:8px;background:#2a2a2a;color:#fff;font-size:14px;text-align:center;line-height:44px}
-#bmode{top:2px}#bsubmit{top:54px;background:#c44400;border-color:#f60}#breset{top:106px}
+.btn{position:absolute;left:158px;width:80px;height:26px;border:1px solid #555;border-radius:6px;background:#2a2a2a;color:#fff;font-size:13px;text-align:center;line-height:24px}
+#bmode{top:2px}#bundo{top:32px}#bcolor{top:62px}#bsubmit{top:92px;background:#c44400;border-color:#f60}#breset{top:122px}
+.on{background:#1a5a2a!important;border-color:#4c6!important}
 .erase{background:#6a1a1a!important;border-color:#e55!important}
 #cands{position:absolute;left:2px;top:158px;width:236px}
 .c{float:left;width:44px;height:58px;margin:0 1.5px 4px;border:1px solid #555;border-radius:8px;background:#222;text-align:center}
 .c b{display:block;font-size:30px;font-weight:normal;line-height:38px}
 .c i{display:block;font-style:normal;font-size:9px;color:#9bd;white-space:nowrap;overflow:hidden}
-#st{position:absolute;left:2px;top:272px;font-size:9px;color:#888}
+#hh{position:absolute;left:0;top:156px;width:240px;height:24px;border-top:1px solid #333}
+#st{position:absolute;left:4px;top:5px;width:170px;font-size:10px;color:#999;white-space:nowrap;overflow:hidden}
+#hclear{position:absolute;right:3px;top:2px;width:62px;height:20px;border:1px solid #555;border-radius:5px;background:#2a2a2a;text-align:center;line-height:18px;font-size:11px}
+#hist{position:absolute;left:0;top:182px;width:240px;height:100px;overflow-y:auto;padding:0 2px;touch-action:pan-y}
+#hist canvas{width:44px;height:44px;margin:1px 2px;background:#1c1c1c;border:1px solid #444;border-radius:4px;display:block;float:left}
 #top{position:absolute;left:0;top:0;width:240px;height:70px;border-bottom:1px solid #333}
 #big{position:absolute;left:6px;top:4px;font-size:56px;line-height:64px}
 #meta{position:absolute;left:84px;top:8px;font-size:12px;color:#bbb;line-height:1.5}
@@ -36,9 +41,12 @@ html,body{margin:0;background:#000;color:#fff;width:240px;height:282px;overflow:
 <div id="main">
   <canvas id="can" width="150" height="150" data-stroke-numbers="false"></canvas>
   <div class="btn" id="bmode">Draw</div>
+  <div class="btn" id="bundo">Undo</div>
+  <div class="btn" id="bcolor">Color: off</div>
   <div class="btn" id="bsubmit">Submit</div>
   <div class="btn" id="breset">Reset</div>
-  <div id="st">loading…</div>
+  <div id="hh"><div id="st">History</div><div id="hclear">Clear</div></div>
+  <div id="hist"></div>
 </div>
 <div id="results"><div id="rtop"><span id="rcount"></span><div id="rback">Back</div></div><div id="rlist"></div></div>
 <div id="detail">
@@ -67,13 +75,44 @@ function eraseAt(e){
     if(/down$|start$|move$/.test(n)&&(n.indexOf('mouse')<0||e.buttons||n==='mousedown'))eraseAt(e);
   },true)});
 KanjiCanvas.init('can');
+var colorOn=false,origDraw=KanjiCanvas.draw;
+KanjiCanvas.draw=function(id,color){
+  if(!colorOn)color='#fff';
+  else if(!color)color=KanjiCanvas.strokeColors[pat().length%KanjiCanvas.strokeColors.length];
+  origDraw(id,color);
+};
+function say(t){$('st').textContent=t;clearTimeout(say.t);say.t=setTimeout(function(){$('st').textContent='History'},2500)}
+var HK='kanjidraw.history',H=[];
+try{H=JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){H=[]}
+function saveH(){try{localStorage.setItem(HK,JSON.stringify(H))}catch(e){}}
+function renderH(){
+  var box=$('hist');box.innerHTML='';
+  H.forEach(function(st,i){
+    var c=document.createElement('canvas');c.width=88;c.height=88;c.dataset.h=i;
+    var x=c.getContext('2d');x.strokeStyle='#fff';x.lineWidth=3;x.lineCap='round';x.lineJoin='round';
+    var k=88/150;
+    st.forEach(function(s){x.beginPath();s.forEach(function(p,j){j?x.lineTo(p[0]*k,p[1]*k):x.moveTo(p[0]*k,p[1]*k)});x.stroke()});
+    box.appendChild(c)});
+  if(!H.length)box.innerHTML='<div style="color:#666;font-size:10px;padding:6px">Submitted drawings appear here.</div>';
+}
+function addH(strokes){
+  var j=JSON.stringify(strokes);
+  if(H.length&&JSON.stringify(H[0])===j)return;
+  H.unshift(strokes);H=H.slice(0,20);saveH();renderH();
+}
+tap($('hist'),function(e){
+  var t=(e.changedTouches&&e.changedTouches[0]?document.elementFromPoint(e.changedTouches[0].clientX,e.changedTouches[0].clientY):e.target);
+  if(t&&t.dataset&&t.dataset.h!==undefined){KanjiCanvas.recordedPattern_can=JSON.parse(JSON.stringify(H[+t.dataset.h]));KanjiCanvas.redraw('can');say('loaded; Submit to look up')}
+});
+tap($('hclear'),function(){H=[];saveH();renderH();say('history cleared')});
+renderH();
 function recog(){
-  if(!pat().length){$('st').textContent='draw something first';return}
-  var saved=JSON.stringify(pat());
+  if(!pat().length){say('draw something first');return}
+  var saved=JSON.stringify(pat());addH(JSON.parse(saved));
   var r=KanjiCanvas.recognize('can')||'';
   KanjiCanvas.recordedPattern_can=JSON.parse(saved);KanjiCanvas.redraw('can');
   cur=r.split(/\s+/).filter(Boolean);
-  if(!cur.length){$('st').textContent='no match, edit and Submit again';return}
+  if(!cur.length){say('no match, edit and Submit again');return}
   var h='';
   cur.forEach(function(k,i){
     var d=KD[k]||[[],[],[]];
@@ -83,11 +122,13 @@ function recog(){
   $('rcount').textContent=cur.length+' matches';
   go('results');
 }
-function clearAll(){KanjiCanvas.erase('can');cur=[];$('st').textContent='reset'}
+function clearAll(){KanjiCanvas.erase('can');cur=[];say('reset')}
 function tap(el,fn){var f=false;function go(e){e.preventDefault();if(f)return;f=true;setTimeout(function(){f=false},300);fn(e)}el.addEventListener('touchend',go);el.addEventListener('click',go)}
 tap($('bmode'),function(){var self=$('bmode');mode=mode==='draw'?'erase':'draw';self.textContent=mode==='draw'?'Draw':'Erase';self.className='btn'+(mode==='erase'?' erase':'')});
-tap($('bsubmit'),function(){try{recog()}catch(e){$('st').textContent='err '+e.message}});
+tap($('bsubmit'),function(){try{recog()}catch(e){say('err '+e.message)}});
 tap($('breset'),clearAll);
+tap($('bundo'),function(){pat().pop();KanjiCanvas.redraw('can')});
+tap($('bcolor'),function(){colorOn=!colorOn;var b=$('bcolor');b.textContent='Color: '+(colorOn?'on':'off');b.className='btn'+(colorOn?' on':'');KanjiCanvas.redraw('can')});
 tap($('rlist'),function(e){
   var t=(e.changedTouches&&e.changedTouches[0]?document.elementFromPoint(e.changedTouches[0].clientX,e.changedTouches[0].clientY):e.target);
   while(t&&t!==$('rlist')&&!(t.dataset&&t.dataset.i))t=t.parentNode;
@@ -112,5 +153,5 @@ window.addEventListener('sideClick',function(){if(view!=='main')back();else clea
 function sc(d){var e=view==='detail'?$('body'):view==='results'?$('rlist'):null;if(e)e.scrollTop+=d}
 window.addEventListener('scrollDown',function(){sc(50)});
 window.addEventListener('scrollUp',function(){sc(-50)});
-$('st').textContent='draw, then Submit. Erase mode: touch a stroke.';
+
 </script></body></html>
