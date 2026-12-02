@@ -1,90 +1,31 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8">
+<html><head><meta charset="utf-8">
 <meta name="viewport" content="width=240,initial-scale=1,user-scalable=no">
-<title>Kanji Draw</title>
+<title>Kanji test</title>
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;background:#000;color:#fff;width:240px;height:282px;overflow:hidden;touch-action:none;font:12px/1.3 "Noto Sans CJK JP","Noto Sans JP",sans-serif;-webkit-user-select:none;user-select:none}
-#main,#detail{position:absolute;left:0;top:0;width:240px;height:282px}
-#detail{display:none;background:#000}
-#can{position:absolute;left:2px;top:2px;width:150px;height:150px;background:#1c1c1c;border:1px solid #444;touch-action:none}
-.btn{position:absolute;left:158px;width:80px;height:46px;border:1px solid #555;border-radius:8px;background:#2a2a2a;color:#fff;font-size:14px;text-align:center;line-height:44px}
-#bundo{top:2px}#bclear{top:54px}
-#hint{position:absolute;left:158px;top:106px;width:80px;font-size:10px;color:#999;line-height:1.2}
-#cands{position:absolute;left:2px;top:158px;width:236px}
-.c{float:left;width:44px;height:58px;margin:0 1.5px 4px;border:1px solid #555;border-radius:8px;background:#222;text-align:center}
-.c b{display:block;font-size:30px;font-weight:normal;line-height:38px}
-.c i{display:block;font-style:normal;font-size:9px;color:#9bd;white-space:nowrap;overflow:hidden}
-#st{position:absolute;left:2px;top:272px;font-size:9px;color:#888}
-#top{position:absolute;left:0;top:0;width:240px;height:70px;border-bottom:1px solid #333}
-#big{position:absolute;left:6px;top:4px;font-size:56px;line-height:64px}
-#meta{position:absolute;left:84px;top:8px;font-size:12px;color:#bbb;line-height:1.5}
-#back{position:absolute;right:4px;top:4px;width:60px;height:26px;border:1px solid #555;border-radius:6px;text-align:center;line-height:24px;background:#2a2a2a}
-#body{position:absolute;left:0;top:72px;width:240px;height:210px;overflow-y:auto;padding:4px 8px;touch-action:pan-y}
-#body h4{margin:6px 0 2px;color:#f60;font-size:11px;font-weight:normal;letter-spacing:1px}
-#body p{margin:0;font-size:15px}
-#body small{color:#777;font-size:9px;display:block;margin-top:10px}
-::-webkit-scrollbar{width:0}
+html,body{margin:0;background:#000;color:#fff;font:11px monospace;width:240px;height:282px;overflow:hidden;touch-action:none}
+#c{position:absolute;left:0;top:0;width:240px;height:170px;background:#222;touch-action:none}
+#log{position:absolute;left:2px;top:172px;width:236px;height:108px;overflow:hidden;white-space:pre-wrap;word-break:break-all}
 </style></head><body>
-<div id="main">
-  <canvas id="can" width="150" height="150"></canvas>
-  <div class="btn" id="bundo">Undo</div>
-  <div class="btn" id="bclear">Clear</div>
-  <div id="hint">Draw a kanji. Side button clears.</div>
-  <div id="cands"></div>
-  <div id="st">loading…</div>
-</div>
-<div id="detail">
-  <div id="top"><div id="big"></div><div id="meta"></div><div id="back">Back</div></div>
-  <div id="body"></div>
-</div>
-<script src="kanji-canvas.min.js"></script>
-<script src="patterns.js"></script>
-<script src="dict.js"></script>
+<canvas id="c" width="240" height="170"></canvas>
+<div id="log">draw here. waiting for events...</div>
 <script>
-var $=function(i){return document.getElementById(i)};
-KanjiCanvas.init('can');
-var strokes=0,timer=null,view='main',cur=[];
-function recog(){
-  var r=KanjiCanvas.recognize('can')||'';
-  cur=r.split(/\s+/).filter(Boolean);
-  var h='';
-  cur.forEach(function(k,i){
-    var d=KD[k];var rd=d?(d[1][0]||d[0][0]||''):'';
-    h+='<div class="c" data-i="'+i+'"><b>'+k+'</b><i>'+rd.replace(/-/g,'')+'</i></div>';
-  });
-  $('cands').innerHTML=h;
-  $('st').textContent=cur.length?cur.length+' matches, tap one':'no match, keep drawing';
-}
-function schedule(){clearTimeout(timer);timer=setTimeout(function(){try{recog()}catch(e){$('st').textContent='err '+e.message}},350)}
-function clearAll(){KanjiCanvas.erase('can');clearTimeout(timer);cur=[];$('cands').innerHTML='';$('st').textContent='drawing cleared'}
-var cv=$('can');
-['mouseup','touchend','pointerup'].forEach(function(n){cv.addEventListener(n,schedule)});
-function tap(el,fn){var f=false;function go(e){e.preventDefault();if(f)return;f=true;setTimeout(function(){f=false},300);fn(e)}el.addEventListener('touchend',go);el.addEventListener('click',go)}
-tap($('bundo'),function(){KanjiCanvas.deleteLast('can');schedule()});
-tap($('bclear'),clearAll);
-tap($('cands'),function(e){
-  var t=(e.changedTouches&&e.changedTouches[0]?document.elementFromPoint(e.changedTouches[0].clientX,e.changedTouches[0].clientY):e.target);
-  while(t&&t!==$('cands')&&!t.dataset.i)t=t.parentNode;
-  if(t&&t.dataset&&t.dataset.i!==undefined)show(cur[+t.dataset.i]);
-});
-function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
-function show(k){
-  var d=KD[k];if(!d)return;
-  $('big').textContent=k;
-  var m=[];if(d[3])m.push(d[3]+' strokes');if(d[4])m.push('JLPT '+d[4]+' (old)');if(d[5])m.push(d[5]<=6?'Grade '+d[5]:(d[5]==8?'Jōyō (sec.)':'Jinmeiyō'));
-  $('meta').innerHTML=esc(m.join('\n')).replace(/\n/g,'<br>');
-  var h='<h4>MEANING</h4><p>'+esc(d[2].join(', ')||'-')+'</p>';
-  h+='<h4>ON’YOMI</h4><p>'+esc(d[0].join('、 ')||'-')+'</p>';
-  h+='<h4>KUN’YOMI</h4><p>'+esc(d[1].join('、 ')||'-')+'</p>';
-  h+='<small>Data: KANJIDIC2 © EDRDG (CC BY-SA 4.0). Recognizer: KanjiCanvas © Dominik Klein (MIT).</small>';
-  $('body').innerHTML=h;$('body').scrollTop=0;
-  $('main').style.display='none';$('detail').style.display='block';view='detail';
-}
-function back(){$('detail').style.display='none';$('main').style.display='block';view='main'}
-tap($('back'),back);
-window.addEventListener('sideClick',function(){if(view=='detail')back();else clearAll()});
-window.addEventListener('scrollDown',function(){if(view=='detail')$('body').scrollTop+=40});
-window.addEventListener('scrollUp',function(){if(view=='detail')$('body').scrollTop-=40});
-$('st').textContent='ready — '+Object.keys(KD).length+' kanji';
+var c=document.getElementById('c'),x=c.getContext('2d'),log=document.getElementById('log');
+var lines=[],counts={};
+function say(s){lines.push(s);if(lines.length>8)lines.shift();log.textContent=lines.join('\n');}
+x.strokeStyle='#fff';x.lineWidth=3;x.lineCap='round';x.lineJoin='round';
+var down=false;
+function pos(e){var r=c.getBoundingClientRect();var t=(e.touches&&e.touches[0])||e;return[t.clientX-r.left,t.clientY-r.top];}
+function start(e,n){e.preventDefault();down=true;var p=pos(e);x.beginPath();x.moveTo(p[0],p[1]);say(n+' '+Math.round(p[0])+','+Math.round(p[1]));}
+function move(e,n){if(!down)return;e.preventDefault();var p=pos(e);x.lineTo(p[0],p[1]);x.stroke();counts[n]=(counts[n]||0)+1;if(counts[n]%10==1)say(n+' x'+counts[n]);}
+function end(e,n){down=false;say(n);}
+['mousedown','touchstart','pointerdown'].forEach(function(n){c.addEventListener(n,function(e){start(e,n)},{passive:false})});
+['mousemove','touchmove','pointermove'].forEach(function(n){c.addEventListener(n,function(e){move(e,n)},{passive:false})});
+['mouseup','touchend','pointerup','mouseleave'].forEach(function(n){c.addEventListener(n,function(e){end(e,n)})});
+window.addEventListener('scrollUp',function(){say('scrollUp')});
+window.addEventListener('scrollDown',function(){say('scrollDown')});
+window.addEventListener('sideClick',function(){x.clearRect(0,0,240,170);say('sideClick: cleared')});
+window.addEventListener('longPressStart',function(){say('longPressStart')});
+say('ua: '+navigator.userAgent.slice(0,60));
+say('touch: '+('ontouchstart' in window)+' ptr: '+!!window.PointerEvent);
 </script></body></html>

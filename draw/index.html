@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=240,initial-scale=1,user-scalable=no">
+<title>Kanji Draw</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;color:#fff;width:240px;height:282px;overflow:hidden;touch-action:none;font:12px/1.3 "Noto Sans CJK JP","Noto Sans JP",sans-serif;-webkit-user-select:none;user-select:none}
+#main,#detail,#results{position:absolute;left:0;top:0;width:240px;height:282px}
+#detail,#results{display:none;background:#000}
+#rtop{position:absolute;left:0;top:0;width:240px;height:36px;border-bottom:1px solid #333;padding:8px;font-size:13px;color:#bbb}
+#rback{position:absolute;right:4px;top:4px;width:80px;height:28px;border:1px solid #555;border-radius:6px;text-align:center;line-height:26px;background:#2a2a2a;color:#fff}
+#rlist{position:absolute;left:0;top:38px;width:240px;height:244px;overflow-y:auto;touch-action:pan-y}
+.r{height:50px;border-bottom:1px solid #222;padding:2px 6px;overflow:hidden}
+.r b{float:left;width:48px;font-size:34px;font-weight:normal;line-height:46px}
+.r span{display:block;font-size:11px;color:#9bd;line-height:1.3;margin-top:3px;white-space:nowrap;overflow:hidden}
+.r em{display:block;font-style:normal;font-size:12px;white-space:nowrap;overflow:hidden}
+#can{position:absolute;left:2px;top:2px;width:150px;height:150px;background:#1c1c1c;border:1px solid #444;touch-action:none}
+.btn{position:absolute;left:158px;width:80px;height:46px;border:1px solid #555;border-radius:8px;background:#2a2a2a;color:#fff;font-size:14px;text-align:center;line-height:44px}
+#bmode{top:2px}#bsubmit{top:54px;background:#c44400;border-color:#f60}#breset{top:106px}
+.erase{background:#6a1a1a!important;border-color:#e55!important}
+#cands{position:absolute;left:2px;top:158px;width:236px}
+.c{float:left;width:44px;height:58px;margin:0 1.5px 4px;border:1px solid #555;border-radius:8px;background:#222;text-align:center}
+.c b{display:block;font-size:30px;font-weight:normal;line-height:38px}
+.c i{display:block;font-style:normal;font-size:9px;color:#9bd;white-space:nowrap;overflow:hidden}
+#st{position:absolute;left:2px;top:272px;font-size:9px;color:#888}
+#top{position:absolute;left:0;top:0;width:240px;height:70px;border-bottom:1px solid #333}
+#big{position:absolute;left:6px;top:4px;font-size:56px;line-height:64px}
+#meta{position:absolute;left:84px;top:8px;font-size:12px;color:#bbb;line-height:1.5}
+#back{position:absolute;right:4px;top:4px;width:60px;height:26px;border:1px solid #555;border-radius:6px;text-align:center;line-height:24px;background:#2a2a2a}
+#body{position:absolute;left:0;top:72px;width:240px;height:210px;overflow-y:auto;padding:4px 8px;touch-action:pan-y}
+#body h4{margin:6px 0 2px;color:#f60;font-size:11px;font-weight:normal;letter-spacing:1px}
+#body p{margin:0;font-size:15px}
+#body small{color:#777;font-size:9px;display:block;margin-top:10px}
+::-webkit-scrollbar{width:0}
+</style></head><body>
+<div id="main">
+  <canvas id="can" width="150" height="150" data-stroke-numbers="false"></canvas>
+  <div class="btn" id="bmode">Draw</div>
+  <div class="btn" id="bsubmit">Submit</div>
+  <div class="btn" id="breset">Reset</div>
+  <div id="st">loading…</div>
+</div>
+<div id="results"><div id="rtop"><span id="rcount"></span><div id="rback">Back</div></div><div id="rlist"></div></div>
+<div id="detail">
+  <div id="top"><div id="big"></div><div id="meta"></div><div id="back">Back</div></div>
+  <div id="body"></div>
+</div>
+<script src="kanji-canvas.min.js"></script>
+<script src="patterns.js"></script>
+<script src="dict.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+var mode='draw',view='main',cur=[];
+var cv=$('can');
+function pat(){return KanjiCanvas.recordedPattern_can}
+function eraseAt(e){
+  var t=(e.touches&&e.touches[0])||(e.changedTouches&&e.changedTouches[0])||e,r=cv.getBoundingClientRect(),x=t.clientX-r.left,y=t.clientY-r.top,P=pat();
+  for(var i=P.length-1;i>=0;i--){var hit=false;
+    for(var j=0;j<P[i].length;j++){var dx=P[i][j][0]-x,dy=P[i][j][1]-y;if(dx*dx+dy*dy<196){hit=true;break}}
+    if(hit){P.splice(i,1);KanjiCanvas.redraw('can');return true}}
+  return false}
+['mousedown','mousemove','mouseup','mouseout','mouseover','touchstart','touchmove','touchend','pointerdown','pointermove','pointerup'].forEach(function(n){
+  cv.addEventListener(n,function(e){
+    if(mode!=='erase')return;
+    e.stopImmediatePropagation();e.preventDefault();
+    if(/down$|start$|move$/.test(n)&&(n.indexOf('mouse')<0||e.buttons||n==='mousedown'))eraseAt(e);
+  },true)});
+KanjiCanvas.init('can');
+function recog(){
+  if(!pat().length){$('st').textContent='draw something first';return}
+  var saved=JSON.stringify(pat());
+  var r=KanjiCanvas.recognize('can')||'';
+  KanjiCanvas.recordedPattern_can=JSON.parse(saved);KanjiCanvas.redraw('can');
+  cur=r.split(/\s+/).filter(Boolean);
+  if(!cur.length){$('st').textContent='no match, edit and Submit again';return}
+  var h='';
+  cur.forEach(function(k,i){
+    var d=KD[k]||[[],[],[]];
+    h+='<div class="r" data-i="'+i+'"><b>'+k+'</b><em>'+esc(d[2].slice(0,3).join(', '))+'</em><span>'+esc((d[0].slice(0,2).concat(d[1].slice(0,2))).join('  '))+'</span></div>';
+  });
+  $('rlist').innerHTML=h;$('rlist').scrollTop=0;
+  $('rcount').textContent=cur.length+' matches';
+  go('results');
+}
+function clearAll(){KanjiCanvas.erase('can');cur=[];$('st').textContent='reset'}
+function tap(el,fn){var f=false;function go(e){e.preventDefault();if(f)return;f=true;setTimeout(function(){f=false},300);fn(e)}el.addEventListener('touchend',go);el.addEventListener('click',go)}
+tap($('bmode'),function(){var self=$('bmode');mode=mode==='draw'?'erase':'draw';self.textContent=mode==='draw'?'Draw':'Erase';self.className='btn'+(mode==='erase'?' erase':'')});
+tap($('bsubmit'),function(){try{recog()}catch(e){$('st').textContent='err '+e.message}});
+tap($('breset'),clearAll);
+tap($('rlist'),function(e){
+  var t=(e.changedTouches&&e.changedTouches[0]?document.elementFromPoint(e.changedTouches[0].clientX,e.changedTouches[0].clientY):e.target);
+  while(t&&t!==$('rlist')&&!(t.dataset&&t.dataset.i))t=t.parentNode;
+  if(t&&t.dataset&&t.dataset.i!==undefined)show(cur[+t.dataset.i]);
+});
+function show(k){
+  var d=KD[k];if(!d)return;
+  $('big').textContent=k;
+  var m=[];if(d[3])m.push(d[3]+' strokes');if(d[4])m.push('JLPT '+d[4]+' (old)');if(d[5])m.push(d[5]<=6?'Grade '+d[5]:(d[5]==8?'Jōyō (sec.)':'Jinmeiyō'));
+  $('meta').innerHTML=esc(m.join('\n')).replace(/\n/g,'<br>');
+  var h='<h4>MEANING</h4><p>'+esc(d[2].join(', ')||'-')+'</p>';
+  h+='<h4>ON’YOMI</h4><p>'+esc(d[0].join('、 ')||'-')+'</p>';
+  h+='<h4>KUN’YOMI</h4><p>'+esc(d[1].join('、 ')||'-')+'</p>';
+  h+='<small>Data: KANJIDIC2 © EDRDG (CC BY-SA 4.0). Recognizer: KanjiCanvas © Dominik Klein (MIT).</small>';
+  $('body').innerHTML=h;$('body').scrollTop=0;
+  go('detail');
+}
+function go(v){['main','results','detail'].forEach(function(n){$(n).style.display=n===v?'block':'none'});view=v}
+function back(){go(view==='detail'?'results':'main')}
+tap($('back'),back);tap($('rback'),back);
+window.addEventListener('sideClick',function(){if(view!=='main')back();else clearAll()});
+function sc(d){var e=view==='detail'?$('body'):view==='results'?$('rlist'):null;if(e)e.scrollTop+=d}
+window.addEventListener('scrollDown',function(){sc(50)});
+window.addEventListener('scrollUp',function(){sc(-50)});
+$('st').textContent='draw, then Submit. Erase mode: touch a stroke.';
+</script></body></html>
